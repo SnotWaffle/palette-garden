@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Palette Garden</title>
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2e3250;
+    --accent: #6366f1;
+    --accent2: #818cf8;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --text: #e2e8f0;
+    --text2: #94a3b8;
+    --text3: #64748b;
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  /* Header */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  .logo {
+    width: 40px; height: 40px;
+    flex-shrink: 0;
+  }
+  header h1 { font-size: 20px; font-weight: 700; }
+  header p { font-size: 13px; color: var(--text2); }
+  .header-spacer { flex: 1; }
+  .count-badge {
+    font-size: 12px; color: var(--text2);
+    background: var(--surface2); border: 1px solid var(--border);
+    padding: 5px 10px; border-radius: 999px; white-space: nowrap;
+  }
+
+  /* Controls */
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    position: sticky; top: 73px; z-index: 15;
+  }
+  input[type="search"], select, button {
+    font-family: inherit; font-size: 13px;
+    background: var(--surface); color: var(--text);
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    padding: 8px 12px; outline: none;
+  }
+  input[type="search"] { flex: 1; min-width: 180px; }
+  input[type="search"]:focus, select:focus { border-color: var(--accent); }
+  button { cursor: pointer; transition: all .15s; white-space: nowrap; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary:hover { background: var(--accent2); }
+  .toggle.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  main { max-width: 1400px; margin: 0 auto; padding: 24px 16px 80px; }
+
+  /* Empty / loader state */
+  .empty {
+    text-align: center; padding: 80px 24px; color: var(--text2);
+  }
+  .empty .drop-zone {
+    border: 2px dashed var(--border); border-radius: var(--radius);
+    padding: 56px 24px; margin: 24px auto 0; max-width: 560px;
+    transition: all .2s; cursor: pointer;
+  }
+  .empty .drop-zone:hover, .empty .drop-zone.dragging {
+    border-color: var(--accent); background: rgba(99,102,241,.06);
+  }
+  .empty h2 { color: var(--text); font-size: 18px; margin-bottom: 6px; }
+  .empty code { background: var(--surface2); padding: 2px 6px; border-radius: 4px; color: var(--amber); }
+
+  /* Grid */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 16px;
+  }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .card-strip { display: flex; height: 72px; }
+  .card-strip .sw { flex: 1; min-width: 0; }
+  .card-body { padding: 12px 14px; display: flex; align-items: center; gap: 8px; }
+  .card-title { font-weight: 600; font-size: 14px; flex: 1; min-width: 0;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card-meta { font-size: 12px; color: var(--text3); }
+  .fav-btn {
+    background: none; border: none; padding: 2px 4px; cursor: pointer;
+    font-size: 16px; line-height: 1; color: var(--text3); border-radius: 4px;
+  }
+  .fav-btn:hover { color: var(--amber); }
+  .fav-btn.on { color: var(--amber); }
+
+  /* Swatch detail grid */
+  .swatches {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+    gap: 6px; padding: 12px 14px; border-top: 1px solid var(--border);
+  }
+  .swatch {
+    aspect-ratio: 1; border-radius: var(--radius-sm); cursor: pointer;
+    position: relative; border: 1px solid rgba(255,255,255,.08);
+    transition: transform .1s;
+  }
+  .swatch:hover { transform: scale(1.06); z-index: 2; }
+  .swatch .hex {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    font-size: 9px; text-align: center; padding: 1px 0;
+    background: rgba(0,0,0,.55); color: #fff;
+    opacity: 0; transition: opacity .1s; border-radius: 0 0 7px 7px;
+  }
+  .swatch:hover .hex { opacity: 1; }
+
+  .card-actions { display: flex; gap: 6px; padding: 0 14px 12px; flex-wrap: wrap; }
+  .card-actions button { font-size: 12px; padding: 5px 9px; }
+
+  /* Toast */
+  #toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: var(--green); color: #04210f; font-weight: 600;
+    padding: 10px 18px; border-radius: 999px; opacity: 0; pointer-events: none;
+    transition: all .2s; z-index: 50; font-size: 13px;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Modal (export) */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,.6);
+    display: none; align-items: center; justify-content: center; z-index: 40; padding: 24px;
+  }
+  .modal-backdrop.show { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); width: 100%; max-width: 600px;
+    max-height: 85vh; display: flex; flex-direction: column;
+  }
+  .modal-head { padding: 16px 20px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px; }
+  .modal-head h3 { font-size: 16px; flex: 1; }
+  .modal-head .close { background: none; border: none; color: var(--text2); font-size: 20px; cursor: pointer; }
+  .modal-tabs { display: flex; gap: 6px; padding: 12px 20px 0; }
+  .modal-tabs button { font-size: 12px; }
+  .modal pre {
+    margin: 16px 20px; padding: 14px; background: var(--bg);
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    overflow: auto; font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+    font-size: 12px; white-space: pre; flex: 1;
+  }
+  .modal-foot { padding: 0 20px 18px; display: flex; gap: 8px; justify-content: flex-end; }
+
+  /* Generator */
+  .gen-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 16px; overflow: auto; }
+  .gen-row { display: flex; align-items: center; gap: 10px; }
+  .gen-row > label { width: 116px; flex-shrink: 0; color: var(--text2); font-size: 13px; }
+  .gen-row input[type="text"], .gen-row select { flex: 1; }
+  .gen-row input[type="color"] {
+    width: 46px; height: 34px; padding: 2px; cursor: pointer;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  }
+  .gen-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+  .gen-row .range-val { width: 18px; text-align: center; color: var(--text); font-variant-numeric: tabular-nums; }
+  .gen-row button.icon { padding: 7px 10px; font-size: 15px; line-height: 1; }
+  .gen-preview {
+    display: flex; height: 84px; border-radius: var(--radius-sm);
+    overflow: hidden; border: 1px solid var(--border);
+  }
+  .gen-preview .sw { flex: 1; min-width: 0; position: relative; }
+  .gen-preview .sw .hx {
+    position: absolute; bottom: 0; left: 0; right: 0; font-size: 9px; text-align: center;
+    padding: 1px 0; background: rgba(0,0,0,.5); color: #fff; opacity: 0; transition: opacity .1s;
+  }
+  .gen-preview .sw:hover .hx { opacity: 1; }
+  .gen-scheme-hint { font-size: 12px; color: var(--text3); margin-top: -6px; padding-left: 126px; }
+  .card-badge {
+    font-size: 10px; font-weight: 600; color: var(--accent2);
+    background: rgba(99,102,241,.14); border: 1px solid var(--border);
+    padding: 1px 6px; border-radius: 999px; flex-shrink: 0;
+  }
+  .extend-panel {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 8px 14px 12px; border-top: 1px solid var(--border);
+    font-size: 12px; color: var(--text2);
+  }
+  .shade-opts { display: flex; gap: 4px; }
+  .shade-opt { font-size: 12px; padding: 3px 10px; }
+  .shade-opt.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .extend-hue-row { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 4px; }
+  .gen-toggle { display: flex; align-items: center; gap: 8px; }
+  .gen-toggle label { cursor: pointer; }
+  .gen-toggle input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
+</style>
+</head>
+<body>
+<header>
+  <img class="logo" src="assets/icon.svg" alt="Palette Garden">
+  <div>
+    <h1>Palette Garden</h1>
+    <p>Browse, copy, generate, and export GIMP/Aseprite color palettes</p>
+  </div>
+  <div class="header-spacer"></div>
+  <span class="count-badge" id="countBadge">No palettes loaded</span>
+  <button class="primary" id="genBtn">✨ Generate</button>
+  <button id="openBtn">Open folder…</button>
+</header>
+
+<div class="controls" id="controls" style="display:none">
+  <input type="search" id="search" placeholder="Search palette names…">
+  <select id="sort">
+    <option value="name">Sort: Name (A→Z)</option>
+    <option value="name-desc">Sort: Name (Z→A)</option>
+    <option value="count-desc">Sort: Most colors</option>
+    <option value="count">Sort: Fewest colors</option>
+    <option value="hue">Sort: Dominant hue</option>
+  </select>
+  <button class="toggle" id="favToggle">★ Favorites</button>
+  <button class="toggle" id="expandToggle">Expand all</button>
+  <button id="reopenBtn">Open folder…</button>
+</div>
+
+<main>
+  <div class="empty" id="empty">
+    <div class="drop-zone" id="dropZone">
+      <h2>Add your palettes</h2>
+      <p>Pick a folder of <code>.gpl</code> files (or drag them here).<br>
+         Everything is parsed locally in your browser — nothing is uploaded.</p>
+      <p style="margin-top:14px">
+        <button class="primary" id="pickBtn">Choose folder…</button>
+        <button id="genBtnEmpty" style="margin-left:8px">✨ Generate a palette</button>
+      </p>
+    </div>
+  </div>
+  <div class="grid" id="grid"></div>
+</main>
+
+<input type="file" id="folderInput" webkitdirectory directory multiple accept=".gpl" hidden>
+<div id="toast"></div>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modalTitle">Export</h3>
+      <button class="close" id="modalClose">×</button>
+    </div>
+    <div class="modal-tabs" id="modalTabs">
+      <button data-fmt="hex" class="toggle active">Hex list</button>
+      <button data-fmt="css" class="toggle">CSS vars</button>
+      <button data-fmt="json" class="toggle">JSON</button>
+      <button data-fmt="gpl" class="toggle">.gpl</button>
+    </div>
+    <pre id="modalPre"></pre>
+    <div class="modal-foot">
+      <button id="modalCopy" class="primary">Copy</button>
+      <button id="modalDownload">Download</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="genBackdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Generate palette</h3>
+      <button class="close" id="genClose">×</button>
+    </div>
+    <div class="gen-body">
+      <div class="gen-row">
+        <label>Base color</label>
+        <input type="color" id="genColor" value="#6366F1">
+        <input type="text" id="genHex" value="#6366F1" maxlength="7" spellcheck="false">
+        <button class="icon" id="genRandom" title="Random base color">🎲</button>
+      </div>
+      <div class="gen-row">
+        <label>Harmony</label>
+        <select id="genScheme">
+          <option value="complementary">Complementary</option>
+          <option value="analogous">Analogous</option>
+          <option value="triadic" selected>Triadic</option>
+          <option value="split">Split-complementary</option>
+          <option value="tetradic">Tetradic</option>
+          <option value="square">Square</option>
+          <option value="monochromatic">Monochromatic</option>
+        </select>
+      </div>
+      <div class="gen-scheme-hint" id="genHint"></div>
+      <div class="gen-row">
+        <label>Shades per hue</label>
+        <input type="range" id="genSteps" min="1" max="6" value="3">
+        <span class="range-val" id="genStepsVal">3</span>
+      </div>
+      <div class="gen-row">
+        <label>Hue shift</label>
+        <input type="range" id="genHueShift" min="0" max="100" value="50">
+        <span class="range-val" id="genHueShiftVal">50</span>
+      </div>
+      <div class="gen-preview" id="genPreview"></div>
+      <div class="gen-row">
+        <label>Name</label>
+        <input type="text" id="genName" placeholder="Auto-named from scheme" spellcheck="false">
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button id="genAdd" class="primary">Add to collection</button>
+    </div>
+  </div>
+</div>
+
+<script src="sample-palettes.js"></script>
+<script>
+const LS_FAVS = 'paletteGarden.favorites';
+const LS_CACHE = 'paletteGarden.cache';
+
+let palettes = [];            // {id, name, columns, colors:[{r,g,b,hex,name}], hue}
+let favorites = new Set(JSON.parse(localStorage.getItem(LS_FAVS) || '[]'));
+let expandedAll = false;
+const expandedCards = new Set();
+const extendPanelCards = new Set();
+const extendStepsMap = new Map();
+let modalPalette = null, modalFmt = 'hex';
+let genColors = [];           // colors currently shown in the generator preview
+
+const $ = sel => document.querySelector(sel);
+
+/* ---------- .gpl parsing ---------- */
+function parseGpl(text, fallbackName) {
+  const lines = text.split(/\r?\n/);
+  if (!/^GIMP Palette/i.test(lines[0] || '')) return null;
+  let name = fallbackName, columns = 0;
+  const colors = [];
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line.trim()) continue;
+    if (line.startsWith('#')) continue;
+    const nameMatch = /^Name:\s*(.+)$/i.exec(line);
+    if (nameMatch) { name = nameMatch[1].trim(); continue; }
+    const colMatch = /^Columns:\s*(\d+)/i.exec(line);
+    if (colMatch) { columns = parseInt(colMatch[1], 10); continue; }
+    // color row: R G B [Name], whitespace separated
+    const parts = line.trim().split(/\s+/);
+    if (parts.length < 3) continue;
+    const r = parseInt(parts[0], 10), g = parseInt(parts[1], 10), b = parseInt(parts[2], 10);
+    if ([r, g, b].some(n => isNaN(n) || n < 0 || n > 255)) continue;
+    colors.push({ r, g, b, hex: rgbToHex(r, g, b), name: parts.slice(3).join(' ') || '' });
+  }
+  if (!colors.length) return null;
+  return { name, columns, colors, hue: dominantHue(colors) };
+}
+function rgbToHex(r, g, b) {
+  return '#' + [r, g, b].map(n => n.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+function dominantHue(colors) {
+  // average hue weighted by saturation, ignoring near-grey colors
+  let x = 0, y = 0;
+  for (const c of colors) {
+    const { h, s } = rgbToHsl(c.r, c.g, c.b);
+    if (s < 0.12) continue;
+    const rad = h * Math.PI / 180;
+    x += Math.cos(rad) * s; y += Math.sin(rad) * s;
+  }
+  if (x === 0 && y === 0) return 0;
+  let deg = Math.atan2(y, x) * 180 / Math.PI;
+  return deg < 0 ? deg + 360 : deg;
+}
+function rgbToHsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let h = 0, s = 0; const l = (max + min) / 2;
+  const d = max - min;
+  if (d) {
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0));
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60;
+  }
+  return { h, s, l };
+}
+function hslToRgb(h, s, l) {
+  h = ((h % 360) + 360) % 360 / 360;
+  let r, g, b;
+  if (s === 0) { r = g = b = l; }
+  else {
+    const hue2rgb = (p, q, t) => {
+      if (t < 0) t += 1; if (t > 1) t -= 1;
+      if (t < 1 / 6) return p + (q - p) * 6 * t;
+      if (t < 1 / 2) return q;
+      if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+      return p;
+    };
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+    r = hue2rgb(p, q, h + 1 / 3); g = hue2rgb(p, q, h); b = hue2rgb(p, q, h - 1 / 3);
+  }
+  return { r: Math.round(r * 255), g: Math.round(g * 255), b: Math.round(b * 255) };
+}
+function hexToRgb(hex) {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec((hex || '').trim());
+  if (!m) return null;
+  let h = m[1];
+  if (h.length === 3) h = h.split('').map(c => c + c).join('');
+  const n = parseInt(h, 16);
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
+
+/* ---------- hue-shifted shade generation ---------- */
+function shiftHueToward(h, targetH, amount) {
+  h = ((h % 360) + 360) % 360;
+  targetH = ((targetH % 360) + 360) % 360;
+  let diff = targetH - h;
+  if (diff > 180) diff -= 360;
+  if (diff < -180) diff += 360;
+  return ((h + Math.sign(diff) * Math.min(Math.abs(diff), amount)) % 360 + 360) % 360;
+}
+
+function extendColor(baseR, baseG, baseB, darkerSteps, lighterSteps, hueShiftIntensity = 50) {
+  const base = rgbToHsl(baseR, baseG, baseB);
+  const maxShift = 20 * (hueShiftIntensity / 50);
+  const colors = [];
+  // darker shades, darkest first
+  for (let i = darkerSteps; i >= 1; i--) {
+    const t = i / darkerSteps;
+    const { r, g, b } = hslToRgb(
+      shiftHueToward(base.h, 240, t * maxShift),
+      Math.min(1, base.s + t * 0.08),
+      base.l * (1 - t) + 0.08 * t
+    );
+    colors.push({ r, g, b, hex: rgbToHex(r, g, b) });
+  }
+  colors.push({ r: baseR, g: baseG, b: baseB, hex: rgbToHex(baseR, baseG, baseB) });
+  // lighter shades
+  for (let i = 1; i <= lighterSteps; i++) {
+    const t = i / lighterSteps;
+    const { r, g, b } = hslToRgb(
+      shiftHueToward(base.h, 60, t * maxShift),
+      Math.max(0.05, base.s - t * 0.08),
+      base.l + (0.92 - base.l) * t
+    );
+    colors.push({ r, g, b, hex: rgbToHex(r, g, b) });
+  }
+  return colors;
+}
+
+function extendPalette(palette, steps, hueShiftIntensity = 50) {
+  const colors = [];
+  for (const c of palette.colors) {
+    const baseName = c.name || c.hex;
+    const shades = extendColor(c.r, c.g, c.b, steps, steps, hueShiftIntensity);
+    shades.forEach((shade, i) => {
+      let name;
+      if (i < steps) name = `${baseName} Shadow ${steps - i}`;
+      else if (i === steps) name = baseName;
+      else name = `${baseName} Light ${i - steps}`;
+      colors.push({ ...shade, name });
+    });
+  }
+  const name = `${palette.name} + Shades`;
+  return { id: 'ext-' + Date.now(), name, columns: 0, colors, hue: dominantHue(colors), generated: true };
+}
+
+/* ---------- loading ---------- */
+async function loadFiles(fileList) {
+  const files = Array.from(fileList).filter(f => f.name.toLowerCase().endsWith('.gpl'));
+  if (!files.length) { toast('No .gpl files found', true); return; }
+  const loaded = [];
+  for (const f of files) {
+    try {
+      const text = await f.text();
+      const p = parseGpl(text, f.name.replace(/\.gpl$/i, ''));
+      if (p) { p.id = f.name; loaded.push(p); }
+    } catch (e) { /* skip unreadable file */ }
+  }
+  if (!loaded.length) { toast('No valid palettes found', true); return; }
+  palettes = loaded;
+  saveCache();
+  render();
+  toast(`Loaded ${palettes.length} palettes`);
+}
+
+function saveCache() {
+  try { localStorage.setItem(LS_CACHE, JSON.stringify(palettes)); } catch (e) {}
+}
+function loadCache() {
+  try {
+    const raw = localStorage.getItem(LS_CACHE);
+    if (raw) { palettes = JSON.parse(raw); return palettes.length > 0; }
+  } catch (e) {}
+  return false;
+}
+
+/* ---------- rendering ---------- */
+function visiblePalettes() {
+  const q = $('#search').value.trim().toLowerCase();
+  const favOnly = $('#favToggle').classList.contains('active');
+  let list = palettes.filter(p => {
+    if (favOnly && !favorites.has(p.id)) return false;
+    if (q && !p.name.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const sort = $('#sort').value;
+  const cmp = {
+    'name': (a, b) => a.name.localeCompare(b.name),
+    'name-desc': (a, b) => b.name.localeCompare(a.name),
+    'count-desc': (a, b) => b.colors.length - a.colors.length,
+    'count': (a, b) => a.colors.length - b.colors.length,
+    'hue': (a, b) => a.hue - b.hue,
+  }[sort];
+  if (favOnly) return list.sort(cmp);
+  const favList = list.filter(p => favorites.has(p.id)).sort(cmp);
+  const rest = list.filter(p => !favorites.has(p.id)).sort(cmp);
+  return [...favList, ...rest];
+}
+
+function render() {
+  const has = palettes.length > 0;
+  $('#empty').style.display = has ? 'none' : 'block';
+  $('#controls').style.display = has ? 'flex' : 'none';
+  const list = visiblePalettes();
+  $('#countBadge').textContent = has
+    ? `${list.length} of ${palettes.length} palettes`
+    : 'No palettes loaded';
+  const grid = $('#grid');
+  grid.innerHTML = '';
+  for (const p of list) grid.appendChild(renderCard(p));
+}
+
+function renderCard(p) {
+  const card = document.createElement('div');
+  card.className = 'card';
+  const expanded = expandedAll || expandedCards.has(p.id);
+
+  const strip = document.createElement('div');
+  strip.className = 'card-strip';
+  strip.title = 'Click to ' + (expanded ? 'collapse' : 'expand');
+  for (const c of p.colors) {
+    const sw = document.createElement('div');
+    sw.className = 'sw'; sw.style.background = c.hex;
+    strip.appendChild(sw);
+  }
+  strip.onclick = () => {
+    if (expandedAll) { expandedAll = false; $('#expandToggle').classList.remove('active'); $('#expandToggle').textContent = 'Expand all';
+      palettes.forEach(pp => expandedCards.add(pp.id)); expandedCards.delete(p.id); }
+    else if (expandedCards.has(p.id)) expandedCards.delete(p.id);
+    else expandedCards.add(p.id);
+    render();
+  };
+  card.appendChild(strip);
+
+  const body = document.createElement('div');
+  body.className = 'card-body';
+  const title = document.createElement('div');
+  title.className = 'card-title'; title.textContent = p.name; title.title = p.name;
+  body.appendChild(title);
+  if (p.generated) {
+    const badge = document.createElement('span');
+    badge.className = 'card-badge'; badge.textContent = '✨ Generated';
+    body.appendChild(badge);
+  }
+  const meta = document.createElement('span');
+  meta.className = 'card-meta'; meta.textContent = p.colors.length;
+  const fav = document.createElement('button');
+  fav.className = 'fav-btn' + (favorites.has(p.id) ? ' on' : '');
+  fav.textContent = favorites.has(p.id) ? '★' : '☆';
+  fav.title = 'Favorite';
+  fav.onclick = e => { e.stopPropagation(); toggleFav(p.id); };
+  body.append(meta, fav);
+  card.appendChild(body);
+
+  if (expanded) {
+    const sg = document.createElement('div');
+    sg.className = 'swatches';
+    for (const c of p.colors) {
+      const sw = document.createElement('div');
+      sw.className = 'swatch'; sw.style.background = c.hex;
+      sw.title = `${c.hex}${c.name ? ' · ' + c.name : ''}\n${c.r}, ${c.g}, ${c.b}`;
+      const hex = document.createElement('span');
+      hex.className = 'hex'; hex.textContent = c.hex.replace('#', '');
+      sw.appendChild(hex);
+      sw.onclick = () => copy(c.hex, `Copied ${c.hex}`);
+      sg.appendChild(sw);
+    }
+    card.appendChild(sg);
+
+    const actions = document.createElement('div');
+    actions.className = 'card-actions';
+    const copyAll = document.createElement('button');
+    copyAll.textContent = 'Copy all hex';
+    copyAll.onclick = () => copy(p.colors.map(c => c.hex).join('\n'), 'Copied all hex');
+    const exportBtn = document.createElement('button');
+    exportBtn.textContent = 'Export…';
+    exportBtn.onclick = () => openExport(p);
+    const extendBtn = document.createElement('button');
+    extendBtn.textContent = extendPanelCards.has(p.id) ? 'Cancel' : 'Extend…';
+    extendBtn.onclick = () => {
+      if (extendPanelCards.has(p.id)) extendPanelCards.delete(p.id);
+      else extendPanelCards.add(p.id);
+      render();
+    };
+    actions.append(copyAll, exportBtn, extendBtn);
+    if (p.generated) {
+      const removeBtn = document.createElement('button');
+      removeBtn.textContent = 'Remove';
+      removeBtn.onclick = () => removePalette(p.id);
+      actions.appendChild(removeBtn);
+    }
+    card.appendChild(actions);
+    if (extendPanelCards.has(p.id)) {
+      const panel = document.createElement('div');
+      panel.className = 'extend-panel';
+      const lbl = document.createElement('span');
+      lbl.textContent = 'Shades per color:';
+      const opts = document.createElement('div');
+      opts.className = 'shade-opts';
+      const currentSteps = extendStepsMap.get(p.id) || 1;
+      for (const v of [1, 2, 3]) {
+        const btn = document.createElement('button');
+        btn.className = 'shade-opt' + (currentSteps === v ? ' active' : '');
+        btn.textContent = v;
+        btn.onclick = () => { extendStepsMap.set(p.id, v); render(); };
+        opts.appendChild(btn);
+      }
+      const hueRow = document.createElement('div');
+      hueRow.className = 'extend-hue-row';
+      const hueLbl = document.createElement('span');
+      hueLbl.textContent = 'Hue shift:';
+      const hueSlider = document.createElement('input');
+      hueSlider.type = 'range'; hueSlider.min = 0; hueSlider.max = 100; hueSlider.value = 50;
+      hueSlider.id = `hueShift-${p.id}`;
+      const hueVal = document.createElement('span');
+      hueVal.className = 'range-val'; hueVal.textContent = '50';
+      hueSlider.oninput = () => { hueVal.textContent = hueSlider.value; };
+      hueRow.append(hueLbl, hueSlider, hueVal);
+      const confirmBtn = document.createElement('button');
+      confirmBtn.className = 'primary';
+      confirmBtn.textContent = 'Add shades';
+      confirmBtn.style.cssText = 'font-size:12px;padding:5px 9px;';
+      confirmBtn.onclick = () => confirmExtend(p.id);
+      panel.append(lbl, opts, hueRow, confirmBtn);
+      card.appendChild(panel);
+    }
+  }
+  return card;
+}
+
+function toggleFav(id) {
+  const wasFav = favorites.has(id);
+  if (wasFav) favorites.delete(id); else favorites.add(id);
+  // Favorites live entirely in this browser's localStorage — no server, no account.
+  localStorage.setItem(LS_FAVS, JSON.stringify([...favorites]));
+  render();
+}
+
+/* ---------- export ---------- */
+function formatExport(p, fmt) {
+  switch (fmt) {
+    case 'hex': return p.colors.map(c => c.hex).join('\n');
+    case 'css': {
+      const slug = p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const vars = p.colors.map((c, i) => `  --${slug}-${i + 1}: ${c.hex};`).join('\n');
+      return `:root {\n${vars}\n}`;
+    }
+    case 'json': return JSON.stringify({ name: p.name, colors: p.colors.map(c => ({ hex: c.hex, rgb: [c.r, c.g, c.b], name: c.name })) }, null, 2);
+    case 'gpl': {
+      const rows = p.colors.map(c =>
+        `${String(c.r).padStart(3)} ${String(c.g).padStart(3)} ${String(c.b).padStart(3)}\t${c.name || c.hex}`
+      ).join('\n');
+      return `GIMP Palette\nName: ${p.name}\nColumns: ${p.columns || 0}\n#\n${rows}`;
+    }
+  }
+}
+function openExport(p) {
+  modalPalette = p; modalFmt = 'hex';
+  $('#modalTitle').textContent = `Export — ${p.name}`;
+  $('#modalTabs').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.fmt === 'hex'));
+  $('#modalPre').textContent = formatExport(p, 'hex');
+  $('#modalBackdrop').classList.add('show');
+}
+function closeExport() { $('#modalBackdrop').classList.remove('show'); modalPalette = null; }
+
+/* ---------- color-theory generator ---------- */
+const SCHEMES = {
+  complementary:  { label: 'Complementary',        offsets: [0, 180],         hint: 'Base hue + its opposite (+180°) — high contrast.' },
+  analogous:      { label: 'Analogous',            offsets: [-30, 0, 30],     hint: 'Neighbouring hues (±30°) — calm and cohesive.' },
+  triadic:        { label: 'Triadic',              offsets: [0, 120, 240],    hint: 'Three hues evenly spaced 120° apart — vibrant and balanced.' },
+  split:          { label: 'Split-complementary',  offsets: [0, 150, 210],    hint: 'Base + the two hues beside its complement — contrast, less tension.' },
+  tetradic:       { label: 'Tetradic',             offsets: [0, 60, 180, 240],hint: 'Two complementary pairs (rectangle) — rich and varied.' },
+  square:         { label: 'Square',               offsets: [0, 90, 180, 270],hint: 'Four hues evenly spaced 90° apart — bold and even.' },
+  monochromatic:  { label: 'Monochromatic',        offsets: [0],              hint: 'One hue across a wide range of light/dark shades.' },
+};
+
+function makeColor(h, s, l) {
+  const { r, g, b } = hslToRgb(h, s, l);
+  return { r, g, b, hex: rgbToHex(r, g, b), name: '' };
+}
+
+function generateColors(baseHex, scheme, steps, hueShiftIntensity) {
+  const rgb = hexToRgb(baseHex);
+  if (!rgb) return [];
+  let { h, s, l } = rgbToHsl(rgb.r, rgb.g, rgb.b);
+  if (s < 0.08) s = 0.6;                       // give greys a usable hue spread
+  s = Math.min(0.95, Math.max(0.35, s));
+  const mono = scheme === 'monochromatic';
+  const offsets = SCHEMES[scheme].offsets;
+  // lightness ramp: wide for monochromatic, a gentle tint/shade ramp otherwise
+  const lo = mono ? 0.18 : Math.max(0.22, l - 0.24);
+  const hi = mono ? 0.88 : Math.min(0.82, l + 0.24);
+  const colors = [];
+  for (const off of offsets) {
+    const hue = h + off;
+    for (let i = 0; i < steps; i++) {
+      const t = steps === 1 ? 0.5 : i / (steps - 1);
+      let stepHue = hue;
+      if (hueShiftIntensity > 0 && steps > 1) {
+        const dev = t - 0.5; // negative = darker, positive = lighter
+        const m = hueShiftIntensity / 50;
+        stepHue = shiftHueToward(hue, dev > 0 ? 60 : 240, Math.abs(dev) * 30 * m);
+      }
+      colors.push(makeColor(stepHue, s, lo + (hi - lo) * t));
+    }
+  }
+  return colors;
+}
+
+function genDefaultName(baseHex, scheme) {
+  return `${SCHEMES[scheme].label} ${baseHex.toUpperCase()}`;
+}
+
+function syncGenHexFromColor() {
+  const hex = $('#genColor').value.toUpperCase();
+  $('#genHex').value = hex;
+  refreshGen();
+}
+function syncGenColorFromHex() {
+  const rgb = hexToRgb($('#genHex').value);
+  if (rgb) { $('#genColor').value = rgbToHex(rgb.r, rgb.g, rgb.b); refreshGen(); }
+}
+
+function refreshGen() {
+  const scheme = $('#genScheme').value;
+  const steps = parseInt($('#genSteps').value, 10);
+  const hueShiftIntensity = parseInt($('#genHueShift').value, 10);
+  const baseHex = rgbToHex(...Object.values(hexToRgb($('#genColor').value)));
+  $('#genStepsVal').textContent = steps;
+  $('#genHueShiftVal').textContent = hueShiftIntensity;
+  $('#genHint').textContent = SCHEMES[scheme].hint;
+  $('#genName').placeholder = genDefaultName(baseHex, scheme);
+  genColors = generateColors(baseHex, scheme, steps, hueShiftIntensity);
+  const prev = $('#genPreview');
+  prev.innerHTML = '';
+  for (const c of genColors) {
+    const sw = document.createElement('div');
+    sw.className = 'sw'; sw.style.background = c.hex; sw.title = c.hex;
+    const hx = document.createElement('span');
+    hx.className = 'hx'; hx.textContent = c.hex.replace('#', '');
+    sw.appendChild(hx);
+    sw.onclick = () => copy(c.hex, `Copied ${c.hex}`);
+    prev.appendChild(sw);
+  }
+}
+
+function openGen() {
+  $('#genBackdrop').classList.add('show');
+  refreshGen();
+}
+function closeGen() { $('#genBackdrop').classList.remove('show'); }
+
+function addGenerated() {
+  if (!genColors.length) return;
+  const scheme = $('#genScheme').value;
+  const baseHex = $('#genColor').value.toUpperCase();
+  const name = $('#genName').value.trim() || genDefaultName(baseHex, scheme);
+  const colors = genColors.map(c => ({ ...c }));
+  const p = {
+    id: 'gen-' + Date.now(),
+    name, columns: 0, colors,
+    hue: dominantHue(colors), generated: true,
+  };
+  palettes.unshift(p);
+  saveCache();
+  $('#genName').value = '';
+  closeGen();
+  render();
+  toast(`Added “${name}”`);
+}
+
+function removePalette(id) {
+  palettes = palettes.filter(p => p.id !== id);
+  expandedCards.delete(id);
+  extendPanelCards.delete(id);
+  extendStepsMap.delete(id);
+  saveCache();
+  render();
+  toast('Removed palette');
+}
+
+function confirmExtend(paletteId) {
+  const palette = palettes.find(p => p.id === paletteId);
+  if (!palette) return;
+  const steps = extendStepsMap.get(paletteId) || 1;
+  const slider = document.getElementById(`hueShift-${paletteId}`);
+  const intensity = slider ? parseInt(slider.value, 10) : 50;
+  const extended = extendPalette(palette, steps, intensity);
+  palettes.unshift(extended);
+  extendPanelCards.delete(paletteId);
+  saveCache();
+  render();
+  toast(`Added "${extended.name}"`);
+}
+
+/* ---------- clipboard / toast ---------- */
+async function copy(text, msg) {
+  try { await navigator.clipboard.writeText(text); toast(msg || 'Copied'); }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text;
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast(msg || 'Copied'); } catch (_) { toast('Copy failed', true); }
+    ta.remove();
+  }
+}
+let toastTimer;
+function toast(msg, isError) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.style.background = isError ? 'var(--amber)' : 'var(--green)';
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1600);
+}
+
+/* ---------- events ---------- */
+$('#folderInput').addEventListener('change', e => loadFiles(e.target.files));
+const pick = () => $('#folderInput').click();
+$('#pickBtn').onclick = pick;
+$('#openBtn').onclick = pick;
+$('#reopenBtn').onclick = pick;
+
+$('#search').addEventListener('input', render);
+$('#sort').addEventListener('change', render);
+$('#favToggle').addEventListener('click', e => { e.target.classList.toggle('active'); render(); });
+$('#expandToggle').addEventListener('click', e => {
+  expandedAll = !expandedAll;
+  e.target.classList.toggle('active', expandedAll);
+  e.target.textContent = expandedAll ? 'Collapse all' : 'Expand all';
+  expandedCards.clear();
+  render();
+});
+
+// drag & drop
+const dz = $('#dropZone');
+['dragover', 'dragenter'].forEach(ev => document.addEventListener(ev, e => {
+  e.preventDefault(); if (dz) dz.classList.add('dragging');
+}));
+['dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => {
+  e.preventDefault(); if (dz) dz.classList.remove('dragging');
+}));
+document.addEventListener('drop', e => {
+  e.preventDefault();
+  if (e.dataTransfer && e.dataTransfer.files.length) loadFiles(e.dataTransfer.files);
+});
+
+// export modal
+$('#modalClose').onclick = closeExport;
+$('#modalBackdrop').addEventListener('click', e => { if (e.target === $('#modalBackdrop')) closeExport(); });
+$('#modalTabs').addEventListener('click', e => {
+  if (e.target.tagName !== 'BUTTON' || !modalPalette) return;
+  modalFmt = e.target.dataset.fmt;
+  $('#modalTabs').querySelectorAll('button').forEach(b => b.classList.toggle('active', b === e.target));
+  $('#modalPre').textContent = formatExport(modalPalette, modalFmt);
+});
+$('#modalCopy').onclick = () => modalPalette && copy(formatExport(modalPalette, modalFmt), 'Copied to clipboard');
+$('#modalDownload').onclick = () => {
+  if (!modalPalette) return;
+  const ext = { hex: 'txt', css: 'css', json: 'json', gpl: 'gpl' }[modalFmt];
+  const slug = modalPalette.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const blob = new Blob([formatExport(modalPalette, modalFmt)], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `${slug}.${ext}`;
+  a.click(); URL.revokeObjectURL(a.href);
+};
+
+// generator modal
+$('#genBtn').onclick = openGen;
+$('#genBtnEmpty').onclick = openGen;
+$('#genClose').onclick = closeGen;
+$('#genBackdrop').addEventListener('click', e => { if (e.target === $('#genBackdrop')) closeGen(); });
+$('#genColor').addEventListener('input', syncGenHexFromColor);
+$('#genHex').addEventListener('input', syncGenColorFromHex);
+$('#genScheme').addEventListener('change', refreshGen);
+$('#genSteps').addEventListener('input', refreshGen);
+$('#genHueShift').addEventListener('input', refreshGen);
+$('#genRandom').onclick = () => {
+  const hex = rgbToHex(...Object.values(hslToRgb(Math.random() * 360, 0.55 + Math.random() * 0.35, 0.45 + Math.random() * 0.2)));
+  $('#genColor').value = hex; $('#genHex').value = hex; refreshGen();
+};
+$('#genAdd').onclick = addGenerated;
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeExport(); closeGen(); }
+});
+
+// Load the bundled starter palettes (window.SAMPLE_PALETTES, provided by
+// sample-palettes.js). This is a fully static site — there is no backend and
+// nothing is ever uploaded. Everything after this runs in your browser.
+function loadSamplePalettes() {
+  const data = window.SAMPLE_PALETTES;
+  if (!data) return false;
+  const loaded = [];
+  for (const [filename, text] of Object.entries(data)) {
+    const p = parseGpl(text, filename.replace(/\.gpl$/i, ''));
+    if (p) { p.id = filename; loaded.push(p); }
+  }
+  if (!loaded.length) return false;
+  palettes = loaded;
+  saveCache();
+  render();
+  return true;
+}
+
+// startup: restore cached palettes if the visitor has used the app before,
+// otherwise show the bundled starter set. Either way, drag in .gpl files or use
+// the generator to add your own.
+if (loadCache()) render();
+else loadSamplePalettes();
+</script>
+</body>
+</html>

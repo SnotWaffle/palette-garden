@@ -1,0 +1,17 @@
+# macOS
+.DS_Store
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+
+# Local overrides & logs
+*.local.json
+*.log
+
+# Python (in case anyone adds tooling)
+__pycache__/
+*.pyc
+venv/
+.venv/

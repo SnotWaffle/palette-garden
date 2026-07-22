@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <defs>
+    <mask id="palettemask">
+      <path d="M15,2 C8,2 3,7 3,14 C3,21 8,27 16,27 C21,27 26,24 28,18 C30,13 27,7 22,4 C20,3 17,2 15,2Z" fill="white"/>
+      <circle cx="9" cy="9" r="2.8" fill="black"/>
+    </mask>
+  </defs>
+  <path d="M15,2 C8,2 3,7 3,14 C3,21 8,27 16,27 C21,27 26,24 28,18 C30,13 27,7 22,4 C20,3 17,2 15,2Z" fill="#22263a" mask="url(#palettemask)"/>
+  <circle cx="20" cy="9" r="3" fill="#f59e0b"/>
+  <circle cx="26" cy="17" r="3" fill="#ef4444"/>
+  <circle cx="19" cy="24" r="3" fill="#6366f1"/>
+</svg>
